@@ -153,3 +153,11 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Stumix Desktop ${{ steps.versao.outputs.tag }}
           files: saida/*
+
+      - name: Pacote da Store no Release (para enviar no Partner Center sem login no GitHub)
+        if: github.ref == 'refs/heads/desktop'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ steps.versao.outputs.tag }}" loja\Stumix-Loja.msix --clobber --repo "${{ github.repository }}"
