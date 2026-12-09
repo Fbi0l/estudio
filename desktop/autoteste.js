@@ -72,6 +72,32 @@
     e = await chama('mpEstado');
     log('   faixa devolvida: pico ' + pmax.toFixed(3) + ' | início ' + e.faixas[0].inicio.toFixed(3) + ' | aba ' + $('#app').dataset.tab);
     ok(Math.abs(pmax - 0.15) < 0.01 && Math.abs(e.faixas[0].inicio) < 0.001 && $('#app').dataset.tab === 'mp', 'editar faixa: devolvida editada, no mesmo lugar');
+    // canal da faixa (compressor ao vivo) e medidor da saída, pelo motor nativo
+    const id2 = e.faixas[1].id;
+    await chama('mpAjustar', id2, { mudo: true });
+    document.querySelector('#mpPistas .mp-linha[data-id="' + id1 + '"]').click(); await espera(300);
+    ok(!!$('#mpCanal') && !$('#mpCanal').classList.contains('on'), 'canal: aparece no painel da faixa, desligado');
+    $('#mpCanal [data-c=ligado]').click(); await espera(200); $('#mpCanal [data-c="comp.on"]').click(); await espera(200);
+    const pon = (k, v) => { const i = document.querySelector('#mpCanal [data-c="' + k + '"]'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) };
+    pon('comp.thr', -30); pon('comp.ratio', 4); pon('comp.atk', 5); pon('comp.rel', 100); pon('comp.mk', 0); await espera(1200);
+    e = await chama('mpEstado');
+    const cn = e.faixas[0].canal || {};
+    log('   canal no motor: ' + JSON.stringify(cn));
+    ok(cn.ligado && cn.comp && cn.comp.on && cn.comp.thr === -30 && cn.comp.ratio === 4, 'canal: ajustes da tela chegaram ao motor nativo');
+    // medidor: toca e escuta os eventos do motor
+    let blocos = 0, bandas = null;
+    const ouvir = d => { if (d.medidor) { blocos += (d.medidor.e || []).length; if (d.medidor.bandas) bandas = d.medidor.bandas } };
+    window.__JUCE__.backend.addEventListener('estudioNivel', ouvir);
+    await chama('mpTocar', 0); await espera(1500); await chama('mpParar');
+    log('   medidor: ' + blocos + ' blocos de 100 ms, espectro ' + (bandas ? bandas.length + ' faixas' : 'nenhum') + ' | tela: ' + $('#medS').textContent + ' LUFS');
+    ok(blocos >= 8 && bandas && bandas.length === 31, 'medidor: loudness e espectro chegam do motor enquanto toca');
+    ok(/\d/.test($('#medS').textContent), 'medidor: a tela mostra o loudness');
+    $('#mpMixar').click(); await espera(4000);
+    const mc = window.__studio.buf; let pkc = 0;
+    if (mc) { const y = mc.getChannelData(0), sr2 = mc.sampleRate; for (let i = Math.round(sr2 * 0.5); i < Math.min(y.length, sr2 * 1.5); i++) pkc = Math.max(pkc, Math.abs(y[i])); }
+    log('   mixagem com canal: pico ' + pkc.toFixed(3) + ' (sem canal 0.150)');
+    ok(pkc > 0.02 && pkc < 0.08, 'canal: a mixagem sai com o compressor da faixa');
+    await chama('mpAjustar', id1, { canal: { ligado: false } }); await chama('mpAjustar', id2, { mudo: false });
   } catch (e) { log('[FALHA] erro: ' + e.message); falhas++; }
   log(falhas ? 'HOUVE FALHAS' : 'TODOS OS TESTES PASSARAM');
   window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'estudioSair', params: [], resultId: 9e6 + 99999 });

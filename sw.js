@@ -1,6 +1,6 @@
 // Service worker do Stumix: guarda o app para funcionar offline.
 // Ao publicar uma versão nova, troque VERSAO para os usuários receberem a atualização.
-const VERSAO = 'estudio-v24';
+const VERSAO = 'estudio-v25';
 const APP = [
   './',
   './index.html',

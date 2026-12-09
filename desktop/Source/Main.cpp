@@ -518,6 +518,8 @@ private:
         if (! picos.isEmpty()) o->setProperty ("picos", picos);
         o->setProperty ("mpPos", engine.sessao.posicao());
         o->setProperty ("mpTocando", engine.sessao.tocando());
+        const auto med = engine.sessao.pegarMedidor();
+        if (! med.isVoid()) o->setProperty ("medidor", med);
         auto medidas = engine.pegarMedidas();
         if (! medidas.isEmpty()) o->setProperty ("medidas", medidas);
         String nomePlaca;

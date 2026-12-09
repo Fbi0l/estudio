@@ -2,12 +2,15 @@
 // Copyright (C) 2026 Fbiol. Licença GPLv3 (ver LICENSE na raiz do repositório).
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
+#include "Canal.h"
 #include <atomic>
 #include <map>
 #include <vector>
 
 /*  Uma sessão é um conjunto de faixas numa mesma linha do tempo.
-    - Tocar: cada faixa passa pela sua cadeia de plugins, volume e pan, e soma na saída.
+    - Tocar: cada faixa passa pela sua cadeia de plugins, pelo canal (gate, EQ, compressor), volume e pan,
+      e soma na saída. Enquanto toca, a saída passa pelo medidor (loudness e espectro).
     - Gravar: as faixas armadas recebem a entrada da placa (entrada 1, 2 ou as duas em estéreo);
       enquanto armadas, tocam a entrada pela cadeia de plugins (ouvir o simulador de amp ao vivo).
     - Alinhamento: a gravação começa no mesmo bloco em que a reprodução começa, e o atraso de ida e
@@ -27,6 +30,7 @@ struct Faixa
     std::vector<bool> ligado;
     juce::Array<juce::PluginDescription> descricoes;   // como cada plugin foi carregado (para reabrir a sessão)
     juce::AudioBuffer<float> trab;           // espaço de trabalho do bloco (alocado no preparo)
+    stumix::Canal canal;                     // gate, EQ e compressor da faixa, ao vivo (depois dos plugins)
     std::vector<float> picos;                // pico de cada centésimo de segundo, para a tela
     juce::String arquivo;                    // nome do WAV na pasta da sessão
     juce::int64 fim() const { return inicio + audio.getNumSamples(); }
@@ -80,6 +84,11 @@ public:
     bool ligarPlugin (int id, int slot, bool ligar);
     bool abrirPlugin (int id, int slot);
 
+    // ---- medidor da saída (loudness BS.1770 a cada 100 ms + espectro), lido pela tela ----
+    juce::var pegarMedidor();                            // vazio se não há nada novo
+    static juce::var canalParaVar (const stumix::ParamCanal&);
+    static stumix::ParamCanal canalDeVar (const juce::var&);
+
     // ---- mixagem (fora do tempo real) ----
     juce::String exportar (const juce::File& destino, double& duracao);
 
@@ -112,6 +121,16 @@ private:
     int bloco = 512;
     std::atomic<juce::int64> pos { 0 }, inicioGrav { 0 };
     std::atomic<bool> tocandoFlag { false };
+
+    // medidor: a thread de áudio só escreve nas filas; a tela lê e faz as contas
+    stumix::KMedidor kmed;
+    juce::AbstractFifo filaEnergia { 256 }, filaAmostras { 32768 };
+    std::vector<float> energias = std::vector<float> (256), amostras = std::vector<float> (32768);
+    std::atomic<float> picoSaida { 0.0f };
+    std::vector<float> janelaFft = std::vector<float> (4096);   // últimas 4096 amostras (linha da tela)
+    int posJanela = 0;
+    juce::dsp::FFT fft { 12 };
+    void medir (const float* l, const float* r, int n);
 
     juce::AudioPluginFormatManager formatos;
     juce::KnownPluginList conhecidos;

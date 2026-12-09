@@ -50,6 +50,7 @@ void Sessao::preparar (double novaTaxa, int blocoMax)
     const ScopedLock sl (trava);
     taxa = novaTaxa > 0 ? novaTaxa : 48000.0;
     bloco = jmax (64, blocoMax);
+    kmed.preparar (taxa);
     for (auto* f : faixas) prepararFaixa (*f);
 }
 
@@ -63,6 +64,7 @@ void Sessao::prepararFaixa (Faixa& f)
         p->prepareToPlay (taxa, bloco);
     }
     f.trab.setSize (canais, bloco, false, true, false);
+    f.canal.preparar (taxa);
 }
 
 void Sessao::comecarGravacaoNoBloco()
@@ -84,6 +86,8 @@ void Sessao::processarCadeia (Faixa& f, int n)
         if (p->getTotalNumOutputChannels() == 1)          // plugin mono: a saída vai para os dois lados
             f.trab.copyFrom (1, 0, f.trab, 0, 0, n);
     }
+    if (f.canal.ativo())                                  // canal da faixa depois dos plugins (ex.: amp → EQ → compressor)
+        f.canal.processa (f.trab.getWritePointer (0), f.trab.getWritePointer (1), n);
 }
 
 void Sessao::processar (const float* inL, const float* inR, float* const* out, int nOut, int n)
@@ -140,7 +144,113 @@ void Sessao::processar (const float* inL, const float* inR, float* const* out, i
         }
     }
 
-    if (toca) pos = p + n;
+    if (toca)
+    {
+        pos = p + n;
+        medir (out[0], nOut > 1 ? out[1] : nullptr, n);
+    }
+}
+
+// Thread de áudio: filtro K e energia de 100 ms; amostras (mono) para o espectro. Só copia para as filas.
+void Sessao::medir (const float* l, const float* r, int n)
+{
+    float pk = picoSaida.load();
+    kmed.processa (l, r, n, pk, [this] (float e)
+    {
+        int s1, n1, s2, n2;
+        filaEnergia.prepareToWrite (1, s1, n1, s2, n2);
+        if (n1 > 0) { energias[(size_t) s1] = e; filaEnergia.finishedWrite (1); }
+    });
+    picoSaida = pk;
+    int s1, n1, s2, n2;
+    filaAmostras.prepareToWrite (n, s1, n1, s2, n2);
+    for (int i = 0; i < n1; ++i) amostras[(size_t) (s1 + i)] = r != nullptr ? 0.5f * (l[i] + r[i]) : l[i];
+    for (int i = 0; i < n2; ++i) amostras[(size_t) (s2 + i)] = r != nullptr ? 0.5f * (l[n1 + i] + r[n1 + i]) : l[n1 + i];
+    filaAmostras.finishedWrite (n1 + n2);
+}
+
+// Linha da tela (30 vezes por segundo): energias novas, pico e espectro em 31 faixas de 1/3 de oitava.
+// As faixas e a escala (dBFS de um seno, janela Blackman) são as mesmas do medidor do navegador (MED.deFFT).
+var Sessao::pegarMedidor()
+{
+    Array<var> e;
+    {
+        int s1, n1, s2, n2;
+        const int pron = filaEnergia.getNumReady();
+        filaEnergia.prepareToRead (pron, s1, n1, s2, n2);
+        for (int i = 0; i < n1; ++i) e.add (energias[(size_t) (s1 + i)]);
+        for (int i = 0; i < n2; ++i) e.add (energias[(size_t) (s2 + i)]);
+        filaEnergia.finishedRead (n1 + n2);
+    }
+    int novas = 0;
+    {
+        int s1, n1, s2, n2;
+        const int pron = filaAmostras.getNumReady();
+        filaAmostras.prepareToRead (pron, s1, n1, s2, n2);
+        auto poe = [this] (float v) { janelaFft[(size_t) posJanela] = v; posJanela = (posJanela + 1) % (int) janelaFft.size(); };
+        for (int i = 0; i < n1; ++i) poe (amostras[(size_t) (s1 + i)]);
+        for (int i = 0; i < n2; ++i) poe (amostras[(size_t) (s2 + i)]);
+        filaAmostras.finishedRead (n1 + n2);
+        novas = n1 + n2;
+    }
+    const float pk = picoSaida.exchange (0.0f);
+    if (e.isEmpty() && novas == 0 && pk <= 0.0f) return {};
+
+    auto* o = new DynamicObject();
+    o->setProperty ("e", e);
+    o->setProperty ("pk", pk);
+    if (novas > 0)
+    {
+        const int N = (int) janelaFft.size();
+        std::vector<float> d ((size_t) N * 2, 0.0f);
+        for (int i = 0; i < N; ++i)
+        {
+            const double w = 0.42 - 0.5 * std::cos (2 * MathConstants<double>::pi * i / N) + 0.08 * std::cos (4 * MathConstants<double>::pi * i / N);
+            d[(size_t) i] = (float) (janelaFft[(size_t) ((posJanela + i) % N)] * w);
+        }
+        fft.performFrequencyOnlyForwardTransform (d.data(), true);
+        std::vector<double> db ((size_t) N / 2);
+        for (int k = 0; k < N / 2; ++k) db[(size_t) k] = 20.0 * std::log10 (d[(size_t) k] / N * 2.0 / 0.42 + 1e-12);
+        Array<var> bandas;
+        for (int i = 0; i < 31; ++i)
+        {
+            const double f = 20.0 * std::pow (2.0, i / 3.0);
+            const int a = jmax (1, (int) std::floor (f * std::pow (2.0, -1.0 / 6) * N / taxa));
+            const int b = jmin (N / 2 - 1, (int) std::ceil (f * std::pow (2.0, 1.0 / 6) * N / taxa));
+            double m = -200;
+            for (int k = a; k <= b; ++k) m = jmax (m, db[(size_t) k]);
+            bandas.add (m);
+        }
+        o->setProperty ("bandas", bandas);
+    }
+    return var (o);
+}
+
+var Sessao::canalParaVar (const stumix::ParamCanal& p)
+{
+    auto* g = new DynamicObject(); g->setProperty ("on", p.gateOn); g->setProperty ("thr", p.gateThr); g->setProperty ("red", p.gateRed);
+    auto* q = new DynamicObject(); q->setProperty ("hpf", p.hpf); q->setProperty ("low", p.low); q->setProperty ("mid", p.mid); q->setProperty ("pres", p.pres); q->setProperty ("high", p.high);
+    auto* c = new DynamicObject(); c->setProperty ("on", p.compOn); c->setProperty ("thr", p.thr); c->setProperty ("ratio", p.ratio); c->setProperty ("atk", p.atk);
+    c->setProperty ("rel", p.rel); c->setProperty ("mk", p.mk); c->setProperty ("mix", p.mix); c->setProperty ("sc", p.sc);
+    auto* o = new DynamicObject();
+    o->setProperty ("ligado", p.ligado); o->setProperty ("gate", var (g)); o->setProperty ("eq", var (q)); o->setProperty ("comp", var (c));
+    return var (o);
+}
+
+stumix::ParamCanal Sessao::canalDeVar (const var& v)
+{
+    stumix::ParamCanal p;
+    if (! v.isObject()) return p;
+    auto num = [] (const var& o, const char* k, double padrao, double lo, double hi)
+    { return o.hasProperty (k) ? jlimit (lo, hi, (double) o[k]) : padrao; };
+    p.ligado = (bool) v["ligado"];
+    const var g = v["gate"], q = v["eq"], c = v["comp"];
+    p.gateOn = (bool) g["on"]; p.gateThr = num (g, "thr", -50, -100, 0); p.gateRed = num (g, "red", -30, -90, 0);
+    p.hpf = num (q, "hpf", 0, 0, 500); p.low = num (q, "low", 0, -24, 24); p.mid = num (q, "mid", 0, -24, 24);
+    p.pres = num (q, "pres", 0, -24, 24); p.high = num (q, "high", 0, -24, 24);
+    p.compOn = (bool) c["on"]; p.thr = num (c, "thr", -20, -80, 0); p.ratio = num (c, "ratio", 3, 1, 40); p.atk = num (c, "atk", 6, 0.05, 500);
+    p.rel = num (c, "rel", 180, 5, 5000); p.mk = num (c, "mk", 0, -24, 36); p.mix = num (c, "mix", 100, 0, 100); p.sc = num (c, "sc", 0, 0, 1000);
+    return p;
 }
 
 //==============================================================================
@@ -317,6 +427,12 @@ bool Sessao::ajustar (int id, const var& p)
     if (p.hasProperty ("entrada"))   f->entrada = jlimit (0, 2, (int) p["entrada"]);
     if (p.hasProperty ("nome"))      f->nome = URL::removeEscapeChars (p["nome"].toString()).substring (0, 60);   // chega codificado (acentos)
     if (p.hasProperty ("moverMs"))   f->inicio += (int64) std::llround ((double) p["moverMs"] * taxa / 1000.0);
+    if (p.hasProperty ("canal"))
+    {
+        const bool estava = f->canal.ativo();
+        f->canal.config (canalDeVar (p["canal"]));
+        if (! estava) f->canal.reset();
+    }
     return true;
 }
 
@@ -339,6 +455,7 @@ var Sessao::estado() const
         o->setProperty ("armada", f->armada);
         o->setProperty ("monitorar", f->monitorar);
         o->setProperty ("entrada", f->entrada);
+        o->setProperty ("canal", canalParaVar (f->canal.param()));
         Array<var> pl;
         for (int i = 0; i < f->plugins.size(); ++i)
         {
@@ -570,7 +687,7 @@ String Sessao::exportar (const File& destino, double& duracao)
     if (w == nullptr) return t ("não consegui criar o arquivo da mixagem");
     s.release();
 
-    for (auto* f : faixas) for (auto* p : f->plugins) { p->setNonRealtime (true); p->reset(); }
+    for (auto* f : faixas) { f->canal.reset(); for (auto* p : f->plugins) { p->setNonRealtime (true); p->reset(); } }
     AudioBuffer<float> mix (2, bloco);
     for (int64 p = 0; p < total; p += bloco)
     {
@@ -594,7 +711,7 @@ String Sessao::exportar (const File& destino, double& duracao)
         }
         w->writeFromAudioSampleBuffer (mix, 0, n);
     }
-    for (auto* f : faixas) for (auto* p : f->plugins) { p->setNonRealtime (false); p->reset(); }
+    for (auto* f : faixas) { f->canal.reset(); for (auto* p : f->plugins) { p->setNonRealtime (false); p->reset(); } }
     duracao = (double) total / taxa;
     return {};
 }
@@ -666,6 +783,7 @@ void Sessao::salvar()
             o->setProperty ("solo", f->solo);
             o->setProperty ("entrada", f->entrada);
             o->setProperty ("monitorar", f->monitorar);
+            o->setProperty ("canal", canalParaVar (f->canal.param()));
             Array<var> pl;
             for (int i = 0; i < f->plugins.size(); ++i)
             {
@@ -713,6 +831,7 @@ std::unique_ptr<Sessao::Carga> Sessao::carregar (const String& nome) const
             f->solo = (bool) v["solo"];
             f->entrada = (int) v["entrada"];
             f->monitorar = (bool) v["monitorar"];
+            f->canal.config (canalDeVar (v["canal"]));
             if (f->arquivo.isNotEmpty())
                 if (std::unique_ptr<AudioFormatReader> r { fm.createReaderFor (c->pasta.getChildFile (f->arquivo)) })
                 {

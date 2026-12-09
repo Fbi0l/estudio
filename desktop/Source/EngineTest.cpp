@@ -277,6 +277,74 @@ int main (int argc, char** argv)
         confere (a != nullptr && a->getSample (0, clique) > 0.85f, "sessão: áudio das faixas recarregado");
     }
 
+    // canal da faixa (gate, EQ, compressor) e medidor da saída
+    std::printf ("\n-- canal da faixa e medidor --\n");
+    {
+        const var antes = s.estado();
+        for (auto& v : *antes["faixas"].getArray()) s.ajustar ((int) v["id"], JSON::parse ("{\"mudo\":true}"));
+        AudioBuffer<float> tom (1, sr);
+        for (int i = 0; i < sr; ++i) tom.setSample (0, i, 0.5f * (float) std::sin (2 * MathConstants<double>::pi * 1000.0 * i / sr));
+        const int idT = s.novaFaixa ("Tom", 0, false);
+        s.colocarAudio (idT, std::move (tom), 0);
+        s.preparar (sr, bloco);
+        auto picoTocando = [&] (double ini, double seg)
+        {
+            float m = 0; in.clear(); s.tocar (ini);
+            for (int b = 0; b < (int) (seg * sr) / bloco; ++b) { processar(); if (b * bloco > sr / 4) m = jmax (m, out.getMagnitude (0, 0, bloco)); }
+            s.parar(); return m;
+        };
+        s.pegarMedidor();   // esvazia o que tinha
+        const float sem = picoTocando (0.0, 0.9);
+        const var med = s.pegarMedidor();
+        double soma = 0; int nb = 0;
+        if (auto* e = med["e"].getArray()) for (int i = 3; i < e->size(); ++i) { soma += (double) (*e)[i]; ++nb; }
+        const double lufs = nb > 0 ? -0.691 + 10 * std::log10 (soma / nb) : -99;
+        std::printf ("        medidor: %d blocos de 100 ms, %.2f LUFS (esperado -6,02)\n", med["e"].getArray() ? med["e"].getArray()->size() : 0, lufs);
+        confere (nb >= 4 && std::abs (lufs + 6.02) < 0.1, "medidor: loudness BS.1770 do que está tocando");
+        int maior = -1; double vmax = -1e9;
+        if (auto* bd = med["bandas"].getArray())
+            for (int i = 0; i < bd->size(); ++i) if ((double) (*bd)[i] > vmax) { vmax = (double) (*bd)[i]; maior = i; }
+        std::printf ("        espectro: faixa mais forte %d (%.0f Hz), %.1f dBFS\n", maior, 20 * std::pow (2.0, maior / 3.0), vmax);
+        confere (med["bandas"].getArray() != nullptr && med["bandas"].getArray()->size() == 31 && (maior == 16 || maior == 17) && std::abs (vmax + 6.0) < 1.5,
+                 "medidor: espectro em 31 faixas, pico em 1 kHz a -6 dBFS");
+
+        s.ajustar (idT, JSON::parse ("{\"canal\":{\"ligado\":true}}"));
+        confere (std::abs (picoTocando (0.0, 0.9) - sem) < 1e-6f, "canal ligado sem efeitos: som igual");
+        s.ajustar (idT, JSON::parse ("{\"canal\":{\"ligado\":true,\"comp\":{\"on\":true,\"thr\":-20,\"ratio\":4,\"atk\":5,\"rel\":100}}}"));
+        const float com = picoTocando (0.0, 0.9);
+        std::printf ("        compressor ao vivo: pico %.3f (sem canal %.3f, esperado perto de 0,16)\n", com, sem);
+        confere (std::abs (sem - 0.5f) < 0.01f && com > 0.13f && com < 0.19f, "canal: compressor ao vivo segura o pico (razão 4)");
+
+        // mixagem com o canal: igual ao que se ouve
+        double dur = 0;
+        const auto mixArq = pasta.getChildFile ("mix-canal.wav");
+        confere (s.exportar (mixArq, dur).isEmpty(), "canal: mixagem criada");
+        std::unique_ptr<AudioFormatReader> mr (wav.createReaderFor (mixArq.createInputStream().release(), true));
+        float pmix = 0;
+        if (mr != nullptr) { AudioBuffer<float> m (2, (int) mr->lengthInSamples); mr->read (&m, 0, (int) mr->lengthInSamples, 0, true, true); pmix = m.getMagnitude (0, sr / 4, sr / 2); }
+        std::printf ("        mixagem com canal: pico %.3f\n", pmix);
+        confere (std::abs (pmix - com) < 0.01f, "canal: a mixagem sai com o mesmo compressor que se ouve");
+
+        // filtro do detector e mistura chegam ao motor
+        s.ajustar (idT, JSON::parse ("{\"canal\":{\"ligado\":true,\"comp\":{\"on\":true,\"thr\":-20,\"ratio\":4,\"mix\":0}}}"));
+        confere (std::abs (picoTocando (0.0, 0.9) - sem) < 1e-4f, "canal: mistura 0% = som original");
+        s.ajustar (idT, JSON::parse ("{\"canal\":{\"ligado\":false,\"comp\":{\"on\":true,\"thr\":-20,\"ratio\":4}}}"));
+        confere (std::abs (picoTocando (0.0, 0.9) - sem) < 1e-6f, "canal desligado: som original");
+
+        // salvo com a sessão
+        s.ajustar (idT, JSON::parse ("{\"canal\":{\"ligado\":true,\"eq\":{\"hpf\":80,\"pres\":3},\"comp\":{\"on\":true,\"thr\":-18,\"ratio\":6,\"atk\":2,\"rel\":250,\"mk\":4,\"mix\":80,\"sc\":120},\"gate\":{\"on\":true,\"thr\":-45,\"red\":-20}}}"));
+        s.salvar();
+        const auto nome = s.nomeAtual();
+        s.nova(); s.abrir (nome);
+        var fT; const var depois = s.estado();
+        for (auto& v : *depois["faixas"].getArray()) if ((int) v["id"] == idT) fT = v;
+        const var c = fT["canal"];
+        confere ((bool) c["ligado"] && (double) c["comp"]["ratio"] == 6 && (double) c["comp"]["sc"] == 120 && (double) c["comp"]["mix"] == 80
+                 && (double) c["eq"]["hpf"] == 80 && (bool) c["gate"]["on"] && (double) c["gate"]["red"] == -20, "canal: ajustes salvos e reabertos com a sessão");
+        s.remover (idT);
+        for (auto& v : *antes["faixas"].getArray()) s.ajustar ((int) v["id"], JSON::parse ("{\"mudo\":false}"));
+    }
+
     // plugin VST3 (o plugin de teste é passado pela linha de comando)
     if (argc > 1)
     {

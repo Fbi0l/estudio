@@ -137,6 +137,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 .cb .row-i{padding:6px 0;min-height:44px}
 .sl{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.4em;gap:10px;align-items:center;font-size:13px}
 .sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+details.mais{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+details.mais>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--acc);list-style:none;min-height:32px;display:flex;align-items:center;gap:6px}
+details.mais>summary::-webkit-details-marker{display:none}
+details.mais>summary::before{content:"+";display:inline-block;width:1em;text-align:center}
+details.mais[open]>summary::before{content:"−"}
+details.mais[open]{gap:12px}
 .presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .preset{flex-direction:column;align-items:flex-start;gap:2px;text-align:left;height:auto;padding:10px 12px;line-height:1.3;white-space:normal}
 .preset small{color:var(--mute);font-size:12px}
@@ -267,6 +273,21 @@ dialog{background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdr
 .mp-vazio{display:none}.mpv.vazia .mp-vazio{display:grid}.mpv.vazia .mp-rolo{display:none}
 .mp-acts{display:flex;gap:8px;flex-wrap:wrap}.mp-acts button{flex:1}
 .mp-bol{color:#ff453a}
+.mp-canal{padding:4px 14px 14px;gap:6px}.mp-canal .row-i{padding:6px 0;min-height:44px}
+.mp-canal:not(.on) .mp-canal-corpo{display:none}.mp-canal-corpo{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:6px}
+.mp-canal .sl.off{opacity:.45}.mp-canal .row{display:flex;justify-content:flex-end;margin-top:4px}
+.med-num{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.med-num>div{background:var(--panel2);border-radius:12px;padding:8px 8px 6px;display:flex;flex-direction:column;gap:2px}
+.med-num small{font-size:11px;color:var(--mute)}.med-num b{font:600 17px/1.2 'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.med-num b.alto{color:var(--warn)}.med-num b.estoura{color:var(--rec)}
+.med-barra{position:relative;height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.med-barra span{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--acc);border-radius:4px;transition:width .1s linear}
+.med-barra i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+#medEsp{width:100%;height:110px;border-radius:12px;background:var(--panel2)}
+.mpv>.mp-med{flex:none;margin:10px 0 0;display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:16px;row-gap:8px}
+.mpv>.mp-med>h2{grid-column:1}.mpv>.mp-med>.med-num,.mpv>.mp-med>.med-barra,.mpv>.mp-med>.hint{grid-column:1}
+.mpv>.mp-med>#medEsp{grid-column:2;grid-row:1/5;height:100%;min-height:120px}
+.mpv.vazia>.mp-med{display:none}
 .mp-aj{display:flex;align-items:center;gap:8px}.mp-aj output{min-width:52px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
 .mp-mov{display:flex;gap:4px}.mp-mov button{min-height:34px;padding:0 8px;font-size:12px}
 .mp-plug{display:flex;align-items:center;gap:8px}.mp-plug span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -470,6 +491,18 @@ window.SPLASH=new Promise(fim=>{const el=document.getElementById('splash');
 
   <aside class="side" id="side">
     <section class="panel" id="p-mp" role="tabpanel" aria-label="Faixas">
+      <div class="card mp-med" id="mpMed" aria-label="Medidor da saída">
+        <h2>Medidor</h2>
+        <div class="med-num">
+          <div><small>Agora</small><b id="medM">—</b></div>
+          <div><small>Curto (3 s)</small><b id="medS">—</b></div>
+          <div><small>Integrado</small><b id="medI">—</b></div>
+          <div><small>Pico</small><b id="medP">—</b></div>
+        </div>
+        <div class="med-barra" aria-hidden="true"><span id="medBarra"></span><i style="left:calc((60 - 14) / 60 * 100%)" title="−14 LUFS"></i><i style="left:calc((60 - 16) / 60 * 100%)" title="−16 LUFS"></i></div>
+        <small class="hint" id="medDica">Loudness como nas plataformas, enquanto a sessão toca. Alvo: −14 LUFS (Spotify, YouTube) · −16 (podcast). O integrado recomeça a cada play.</small>
+        <canvas id="medEsp" width="320" height="110" aria-label="Espectro da saída, de 20 Hz a 20 kHz"></canvas>
+      </div>
       <div class="card">
         <h2>Gravar por cima</h2>
         <p>Arme <b class="mp-bol">●</b> as faixas que vão gravar: a voz por cima da base, ou duas entradas da placa ao mesmo tempo, cada uma na sua faixa. As outras faixas tocam enquanto você grava.</p>
@@ -492,6 +525,23 @@ window.SPLASH=new Promise(fim=>{const el=document.getElementById('splash');
           <div class="row-i"><span>Efeitos e edição<small>Abre a faixa em Editar e Efeitos; depois é só devolver</small></span><button id="mpEditar">Editar com efeitos</button></div>
           <div class="row-i"><span>Mover no tempo (ms)<small id="mpInicioTxt">—</small></span><span class="mp-mov"><button data-mov="-10" aria-label="Mover 10 ms para trás">−10</button><button data-mov="-1" aria-label="Mover 1 ms para trás">−1</button><button data-mov="1" aria-label="Mover 1 ms para frente">+1</button><button data-mov="10" aria-label="Mover 10 ms para frente">+10</button></span></div>
         </div>
+        <div class="cap">Canal da faixa</div>
+        <div class="card mp-canal" id="mpCanal">
+          <label class="row-i mp-c0"><span><b>Canal ligado</b><small>Gate, equalizador e compressor ao vivo nesta faixa, depois dos plugins. Entram também na mixagem.</small></span><input type="checkbox" class="sw" data-c="ligado"></label>
+          <div class="mp-canal-corpo">
+            <label class="row-i"><span>Gate<small>Abaixa o fundo quando a faixa fica em silêncio</small></span><input type="checkbox" class="sw" data-c="gate.on"></label>
+            <label class="sl"><span>Limiar</span><input type="range" data-c="gate.thr" min="-80" max="-20" step="1" aria-label="Limiar"><output></output></label><label class="sl"><span>Redução</span><input type="range" data-c="gate.red" min="-60" max="-3" step="1" aria-label="Redução"><output></output></label>
+            <label class="row-i"><span>Equalizador<small>Cortar graves abaixo de 80 Hz</small></span><input type="checkbox" class="sw" data-c="eq.hpf"></label>
+            <label class="sl"><span>Graves</span><input type="range" data-c="eq.low" min="-12" max="12" step="0.5" aria-label="Graves"><output></output></label><label class="sl"><span>Médios</span><input type="range" data-c="eq.mid" min="-12" max="12" step="0.5" aria-label="Médios"><output></output></label><label class="sl"><span>Presença</span><input type="range" data-c="eq.pres" min="-12" max="12" step="0.5" aria-label="Presença"><output></output></label><label class="sl"><span>Brilho</span><input type="range" data-c="eq.high" min="-12" max="12" step="0.5" aria-label="Brilho"><output></output></label>
+            <label class="row-i"><span>Compressor<small>Segura os picos e deixa o volume mais uniforme</small></span><input type="checkbox" class="sw" data-c="comp.on"></label>
+            <label class="sl"><span>Limiar</span><input type="range" data-c="comp.thr" min="-60" max="0" step="1" aria-label="Limiar"><output></output></label><label class="sl"><span>Razão</span><input type="range" data-c="comp.ratio" min="1" max="20" step="0.5" aria-label="Razão"><output></output></label><label class="sl"><span>Ganho final</span><input type="range" data-c="comp.mk" min="0" max="24" step="0.5" aria-label="Ganho final"><output></output></label>
+            <details class="mais"><summary>Mais ajustes do compressor</summary>
+              <p class="hint">Ataque: quão rápido segura o pico. Retorno: quão rápido solta. Mistura abaixo de 100% junta o comprimido com o original (paralelo). O filtro do detector faz o compressor ignorar os graves, para não “bombear”.</p>
+              <label class="sl"><span>Ataque</span><input type="range" data-c="comp.atk" min="0.1" max="100" step="0.1" aria-label="Ataque"><output></output></label><label class="sl"><span>Retorno</span><input type="range" data-c="comp.rel" min="10" max="1000" step="5" aria-label="Retorno"><output></output></label><label class="sl"><span>Mistura</span><input type="range" data-c="comp.mix" min="0" max="100" step="1" aria-label="Mistura"><output></output></label><label class="sl"><span>Filtro do detector</span><input type="range" data-c="comp.sc" min="0" max="300" step="10" aria-label="Filtro do detector"><output></output></label>
+            </details>
+            <div class="row"><button id="mpCanalZerar">Voltar ao padrão</button></div>
+          </div>
+        </div>
         <div class="cap mp-pc">Plugins da faixa</div>
         <div class="list mp-pc" id="mpPlugs"></div>
         <div class="list">
@@ -502,7 +552,7 @@ window.SPLASH=new Promise(fim=>{const el=document.getElementById('splash');
       </div>
       <div class="card">
         <h2>Mixar</h2>
-        <p>Junta as faixas (com volume, pan e plugins) num áudio só e abre em Finalizar, para deixar no volume certo e exportar.</p>
+        <p>Junta as faixas (com volume, pan, canal e plugins) num áudio só e abre em Finalizar, para deixar no volume certo e exportar.</p>
         <button class="pri wide" id="mpMixar">Mixar e finalizar</button>
       </div>
     </section>
@@ -765,6 +815,12 @@ function limit(p,ceilDb){
   for(const d of ch)for(let i=0;i<n;i++)d[i]*=g[i];
   return p;
 }
+/* compressor da aba Efeitos: o mesmo do canal das faixas (ataque, retorno, mistura e filtro do detector) */
+function comprimir(p,v){
+  const ch=chans(p),c=new Canal(p.sampleRate,{ligado:true,comp:{on:true,thr:v.thr,ratio:v.ratio,mk:v.mk,atk:v.atk??6,rel:v.rel??180,mix:v.mix??100,sc:v.sc??0}});
+  for(let i=0;i<ch.length;i+=2){c.reset();c.processa(ch[i],ch[i+1]||null,p.length)}
+  return p;
+}
 /* loudness integrada (BS.1770, aproximada) */
 async function lufs(b){
   if(b.length<b.sampleRate*.4)return -Infinity;
@@ -787,8 +843,10 @@ const fx=[
    ['Fade in',v=>fade(true,v.dur)],['Fade out',v=>fade(false,v.dur)]]},
  {t:'Equalizador',d:'Graves 120 Hz · médios 450 Hz · presença 3,2 kHz · brilho 9 kHz.',s:[S('low','Graves',-12,12,.5,0,'dB'),S('mid','Médios',-12,12,.5,0,'dB'),S('pres','Presença',-12,12,.5,0,'dB'),S('high','Brilho',-12,12,.5,0,'dB')],c:[['hpf','Cortar ruído grave abaixo de 80 Hz',true]],b:[
    ['Aplicar EQ',v=>process('Equalização',p=>render(p,(o,s)=>series(s,eqNodes(o,{hpf:v.hpf?80:0,low:v.low,mid:v.mid,pres:v.pres,high:v.high}))))]]},
- {t:'Compressor',d:'Deixa o volume mais uniforme: segura os picos e aproxima as partes baixas.',s:[S('thr','Limiar',-60,0,1,-22,'dB'),S('ratio','Razão',1,20,.5,3,':1'),S('mk','Ganho final',0,24,.5,4,'dB')],b:[
-   ['Comprimir',v=>process('Compressão',p=>render(p,(o,s)=>series(s,[compNode(o,v.thr,v.ratio),gain(o,v.mk)])))]]},
+ {t:'Compressor',d:'Deixa o volume mais uniforme: segura os picos e aproxima as partes baixas.',s:[S('thr','Limiar',-60,0,1,-22,'dB'),S('ratio','Razão',1,20,.5,3,':1'),S('mk','Ganho final',0,24,.5,4,'dB')],
+   adv:[S('atk','Ataque',.1,100,.1,6,'ms'),S('rel','Retorno',10,1000,5,180,'ms'),S('mix','Mistura',0,100,1,100,'%'),{...S('sc','Filtro do detector',0,300,10,0,'Hz'),fmt:v=>+v?v+' Hz':'desligado'}],
+   advD:'Ataque: quão rápido segura o pico (menor = segura mais, maior = deixa o ataque passar). Retorno: quão rápido solta. Mistura abaixo de 100% junta o som comprimido com o original (compressão paralela). O filtro do detector faz o compressor ignorar os graves, para o som não “bombear” no bumbo ou no baixo.',
+   b:[['Comprimir',v=>process('Compressão',p=>comprimir(p,v))]]},
  {t:'Redução de ruído',d:'Abaixa o chiado de fundo nas pausas, sem mexer na fala. Suba o limiar até o fundo sumir.',s:[S('thr','Limiar',-80,-20,1,-50,'dB'),S('fl','Redução',-60,-3,1,-30,'dB')],b:[
    ['Aplicar',v=>process('Ruído reduzido',p=>gate(p,v.thr,v.fl))]]},
  {t:'Eco',d:'Repetições do som. Aplicado ao áudio todo, ganha a cauda no final.',s:[S('time','Tempo',.05,1.5,.01,.32,'s'),S('fb','Repetições',0,.85,.01,.35,''),S('mix','Mistura',0,1,.01,.3,'')],b:[
@@ -827,13 +885,15 @@ const presets=[
 let preset=0;
 
 /* monta os racks */
+const fmtFx=(s,v)=>s.fmt?s.fmt(v):v+' '+s.unit;
+const sliderFx=s=>`<label class="sl"><span>${s.label}</span><input type="range" data-id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.val}" aria-label="${s.label}"><output>${fmtFx(s,s.val)}</output></label>`;
 $('#racks').innerHTML=fx.map((f,k)=>`<details class="acc card fx" name="fx" data-k="${k}"><summary><span><b>${f.t}</b><small>${f.d}</small></span></summary><div class="cb">${
-  f.s.map(s=>`<label class="sl"><span>${s.label}</span><input type="range" data-id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.val}" aria-label="${s.label}"><output>${s.val} ${s.unit}</output></label>`).join('')}${
+  f.s.map(sliderFx).join('')}${f.adv?`<details class="mais"><summary>Mais ajustes</summary>${f.advD?`<p class="hint">${f.advD}</p>`:''}${f.adv.map(sliderFx).join('')}</details>`:''}${
   (f.c||[]).map(c=>`<label class="row-i"><span>${c[1]}</span><input type="checkbox" class="sw" data-id="${c[0]}" ${c[2]?'checked':''}></label>`).join('')}<div class="row">${
   f.b.map((b,j)=>`<button data-j="${j}"${j?'':' class="go"'}>${b[0]}</button>`).join('')}</div></div></details>`).join('');
 $('#presets').innerHTML=presets.map((p,i)=>`<button class="preset${i?'':' on'}" data-p="${i}"><b>${p.n}</b><small>${p.d}</small></button>`).join('');
 const vals=card=>{const v={};card.querySelectorAll('[data-id]').forEach(i=>v[i.dataset.id]=i.type==='checkbox'?i.checked:+i.value);return v};
-$('#racks').addEventListener('input',e=>{const i=e.target;if(i.type==='range'){const f=fx[i.closest('.card').dataset.k],s=f.s.find(s=>s.id===i.dataset.id);i.nextElementSibling.textContent=i.value+' '+s.unit}});
+$('#racks').addEventListener('input',e=>{const i=e.target;if(i.type==='range'){const f=fx[i.closest('.card').dataset.k],s=[...f.s,...(f.adv||[])].find(s=>s.id===i.dataset.id);i.nextElementSibling.textContent=fmtFx(s,i.value)}});
 const fxClick=e=>{const b=e.target.closest('button');if(!b)return;const card=b.closest('.card');
   if(b.dataset.p!=null){preset=+b.dataset.p;card.querySelectorAll('.preset').forEach(x=>x.classList.toggle('on',x===b));$('#target').value=String(presets[preset].t);return}
   if(b.id==='master')return master();
@@ -1376,13 +1436,114 @@ const MPCAP_SRC=`class MpCap extends AudioWorkletProcessor{
       if(++this.n===this.t){this.port.postMessage({chs:this.b},[this.b[0].buffer,this.b[1].buffer]);this.b=[new Float32Array(this.t),new Float32Array(this.t)];this.n=0}}
     return true}}
 registerProcessor('stumix-mpcap',MpCap);`;
+/* ---------- DSP compartilhado: canal da faixa (gate, EQ, compressor) e medidor de loudness ----------
+   As mesmas contas existem no motor do PC (desktop/Source/Canal.h). Mudou aqui, muda lá.
+   Sem acentos dentro das classes: o código delas também vira o módulo do AudioWorklet. */
+class Biquad{
+  constructor(){this.b0=1;this.b1=0;this.b2=0;this.a1=0;this.a2=0;this.z=[[0,0],[0,0]]}
+  reset(){this.z=[[0,0],[0,0]]}
+  // formulas do RBJ, iguais as do BiquadFilterNode (shelf com S=1)
+  set(tipo,f,sr,g,q){
+    f=Math.min(Math.max(f,10),sr*0.45);const w=2*Math.PI*f/sr,cs=Math.cos(w),sn=Math.sin(w),A=Math.pow(10,(g||0)/40);let b0,b1,b2,a0,a1,a2;
+    if(tipo==='hp'){const al=sn/(2*q);b0=(1+cs)/2;b1=-(1+cs);b2=(1+cs)/2;a0=1+al;a1=-2*cs;a2=1-al}
+    else if(tipo==='pk'){const al=sn/(2*q);b0=1+al*A;b1=-2*cs;b2=1-al*A;a0=1+al/A;a1=-2*cs;a2=1-al/A}
+    else{const al=sn/2*Math.SQRT2,s=2*Math.sqrt(A)*al;
+      if(tipo==='ls'){b0=A*((A+1)-(A-1)*cs+s);b1=2*A*((A-1)-(A+1)*cs);b2=A*((A+1)-(A-1)*cs-s);a0=(A+1)+(A-1)*cs+s;a1=-2*((A-1)+(A+1)*cs);a2=(A+1)+(A-1)*cs-s}
+      else{b0=A*((A+1)+(A-1)*cs+s);b1=-2*A*((A-1)+(A+1)*cs);b2=A*((A+1)+(A-1)*cs-s);a0=(A+1)-(A-1)*cs+s;a1=2*((A-1)-(A+1)*cs);a2=(A+1)-(A-1)*cs-s}}
+    this.b0=b0/a0;this.b1=b1/a0;this.b2=b2/a0;this.a1=a1/a0;this.a2=a2/a0;return this}
+  run(c,x){const z=this.z[c],y=this.b0*x+z[0];z[0]=this.b1*x-this.a1*y+z[1];z[1]=this.b2*x-this.a2*y;return y}
+}
+class Canal{
+  static padrao(){return{ligado:false,gate:{on:false,thr:-50,red:-30},eq:{hpf:0,low:0,mid:0,pres:0,high:0},
+    comp:{on:false,thr:-20,ratio:3,atk:6,rel:180,mk:0,mix:100,sc:0}}}
+  static junta(p){const d=Canal.padrao();p=p||{};return{ligado:!!p.ligado,gate:Object.assign(d.gate,p.gate),eq:Object.assign(d.eq,p.eq),comp:Object.assign(d.comp,p.comp)}}
+  constructor(sr,p){this.sr=sr;this.eq=[0,1,2,3,4].map(()=>new Biquad());this.sc=new Biquad();this.reset();this.config(p)}
+  reset(){this.env=0;this.gg=1;this.hold=0;this.cg=0;this.grMin=0;this.eq.forEach(b=>b.reset());this.sc.reset()}
+  config(p){
+    const q=this.p=Canal.junta(p),sr=this.sr,e=q.eq,c=q.comp,k=t=>Math.exp(-1/(Math.max(t,0.0001)*sr));
+    this.eq[0].set('hp',e.hpf||20,sr,0,0.7071);this.eq[1].set('ls',120,sr,e.low);this.eq[2].set('pk',450,sr,e.mid,0.9);this.eq[3].set('pk',3200,sr,e.pres,1);this.eq[4].set('hs',9000,sr,e.high);
+    this.usaEq=[e.hpf>0,e.low!==0,e.mid!==0,e.pres!==0,e.high!==0];
+    this.sc.set('hp',c.sc||20,sr,0,0.7071);
+    this.gthr=Math.pow(10,q.gate.thr/20);this.gfl=Math.pow(10,q.gate.red/20);
+    this.ea=k(0.002);this.er=k(0.12);this.ga=k(0.004);this.gr=k(0.15);this.gh=Math.round(0.1*sr);
+    this.ca=k(c.atk/1000);this.cr=k(c.rel/1000);this.mix=Math.min(1,Math.max(0,c.mix/100));this.mk=c.mk;
+  }
+  // L e R: Float32Array (R pode ser null = mono). Processa no lugar.
+  processa(L,R,n){
+    const q=this.p;if(!q.ligado)return;
+    const gate=q.gate.on,c=q.comp,comp=c.on,usa=this.usaEq,eq=this.eq,sc=c.sc>0,T=c.thr,Ra=Math.max(1,c.ratio),W=6;
+    for(let i=0;i<n;i++){
+      let l=L[i],r=R?R[i]:l;
+      if(gate){const m=Math.max(l<0?-l:l,r<0?-r:r);
+        this.env=m>this.env?this.ea*this.env+(1-this.ea)*m:this.er*this.env+(1-this.er)*m;
+        let t;if(this.env>this.gthr){t=1;this.hold=this.gh}else if(this.hold>0){this.hold--;t=1}else t=this.gfl;
+        this.gg=t>this.gg?this.ga*this.gg+(1-this.ga)*t:this.gr*this.gg+(1-this.gr)*t;l*=this.gg;r*=this.gg}
+      for(let b=0;b<5;b++)if(usa[b]){l=eq[b].run(0,l);if(R)r=eq[b].run(1,r)}
+      if(comp){
+        const dl=sc?this.sc.run(0,l):l,dr=R?(sc?this.sc.run(1,r):r):dl;
+        const m=Math.max(dl<0?-dl:dl,dr<0?-dr:dr),x=20*Math.log10(m+1e-12),o=x-T;
+        let y;if(2*o<-W)y=x;else if(2*o<=W){const u=o+W/2;y=x+(1/Ra-1)*u*u/(2*W)}else y=T+o/Ra;
+        const t=y-x;this.cg=t<this.cg?this.ca*this.cg+(1-this.ca)*t:this.cr*this.cg+(1-this.cr)*t;
+        if(this.cg<this.grMin)this.grMin=this.cg;
+        const g=Math.pow(10,(this.cg+this.mk)/20),a=1-this.mix,b=this.mix*g;l=l*a+l*b;r=r*a+r*b}
+      L[i]=l;if(R)R[i]=r}
+  }
+}
+/* loudness ao vivo (ITU BS.1770): filtro K e energia a cada 100 ms */
+class KMedidor{
+  constructor(sr){this.sr=sr;this.f1=new Biquad();this.f2=new Biquad();
+    let K=Math.tan(Math.PI*1681.974450955533/sr);const Vh=Math.pow(10,3.999843853973347/20),Vb=Math.pow(Vh,0.4996667741545416),Q1=0.7071752369554196;
+    let a0=1+K/Q1+K*K;Object.assign(this.f1,{b0:(Vh+Vb*K/Q1+K*K)/a0,b1:2*(K*K-Vh)/a0,b2:(Vh-Vb*K/Q1+K*K)/a0,a1:2*(K*K-1)/a0,a2:(1-K/Q1+K*K)/a0});
+    K=Math.tan(Math.PI*38.13547087602444/sr);const Q2=0.5003270373238773;a0=1+K/Q2+K*K;
+    Object.assign(this.f2,{b0:1,b1:-2,b2:1,a1:2*(K*K-1)/a0,a2:(1-K/Q2+K*K)/a0});
+    this.passo=Math.round(0.1*sr);this.s=0;this.n=0;this.pk=0;this.blocos=[]}
+  processa(L,R,n){for(let i=0;i<n;i++){const l=L[i],r=R?R[i]:l,al=l<0?-l:l,ar=r<0?-r:r;if(al>this.pk)this.pk=al;if(ar>this.pk)this.pk=ar;
+    const kl=this.f2.run(0,this.f1.run(0,l)),kr=this.f2.run(1,this.f1.run(1,r));this.s+=kl*kl+kr*kr;
+    if(++this.n===this.passo){this.blocos.push(this.s/this.n);this.s=0;this.n=0}}}
+  tirar(){const b=this.blocos,pk=this.pk;this.blocos=[];this.pk=0;return{e:b,pk}}
+}
+const DSP_SRC=[Biquad,Canal,KMedidor].map(c=>c.toString()).join('\n')+`
+class StumixCanal extends AudioWorkletProcessor{
+  constructor(o){super();this.c=new Canal(sampleRate,o.processorOptions&&o.processorOptions.p);this.port.onmessage=e=>this.c.config(e.data)}
+  process(inp,out){const i=inp[0],o=out[0];if(!o||!o.length)return true;
+    for(let c=0;c<o.length;c++){const s=i&&i.length?i[Math.min(c,i.length-1)]:null;if(s)o[c].set(s);else o[c].fill(0)}
+    this.c.processa(o[0],o.length>1?o[1]:null,o[0].length);return true}}
+registerProcessor('stumix-canal',StumixCanal);
+class StumixMedidor extends AudioWorkletProcessor{
+  constructor(){super();this.m=new KMedidor(sampleRate);this.t=0;this.port.onmessage=e=>{if(e.data==='stop')this.on=false};this.on=true}
+  process(inp){if(!this.on)return false;const i=inp[0];
+    if(i&&i.length)this.m.processa(i[0],i.length>1?i[1]:null,i[0].length);
+    if(++this.t>=37){this.t=0;const r=this.m.tirar();if(r.e.length||r.pk)this.port.postMessage(r)}
+    return true}}
+registerProcessor('stumix-medidor',StumixMedidor);`;
+const dspMods=new WeakMap();
+function dspModulo(c){if(!c.audioWorklet)return Promise.reject(new Error('sem AudioWorklet'));
+  if(!dspMods.has(c))dspMods.set(c,c.audioWorklet.addModule(URL.createObjectURL(new Blob([DSP_SRC],{type:'text/javascript'}))));return dspMods.get(c)}
+/* contas do medidor, iguais para o motor do navegador e o do PC (os dois mandam blocos de 100 ms) */
+const MED=(()=>{
+  let blocos=[],pk=0,bandas=null;
+  const L=m=>m>0?-0.691+10*Math.log10(m):-Infinity,media=(a,i0)=>{let s=0;for(let i=i0;i<a.length;i++)s+=a[i];return s/(a.length-i0)};
+  function zerar(){blocos=[];pk=0;bandas=null}
+  function receber(e,p){if(e&&e.length)blocos.push(...e);if(blocos.length>36000)blocos.splice(0,blocos.length-36000);if(p>pk)pk=p}
+  function valores(){
+    const n=blocos.length,M=n>=4?L(media(blocos,n-4)):-Infinity,S=n>=30?L(media(blocos,n-30)):(n>=4?L(media(blocos,0)):-Infinity);
+    const z=[];for(let i=0;i+4<=n;i++)z.push((blocos[i]+blocos[i+1]+blocos[i+2]+blocos[i+3])/4);
+    let g=z.filter(m=>L(m)>-70),I=-Infinity;if(g.length){const rel=L(media(g,0))-10;g=g.filter(m=>L(m)>rel);if(g.length)I=L(media(g,0))}
+    return{M,S,I,pico:pk>0?20*Math.log10(pk):-Infinity}}
+  /* 31 faixas de 1/3 de oitava (20 Hz a 20 kHz), em dBFS de um seno */
+  const CENTROS=Array.from({length:31},(_,i)=>20*Math.pow(2,i/3));
+  function deFFT(db,sr,nfft){ // db[k] = dB de cada raia
+    return CENTROS.map(f=>{const a=Math.max(1,Math.floor(f*Math.pow(2,-1/6)*nfft/sr)),b=Math.min(db.length-1,Math.ceil(f*Math.pow(2,1/6)*nfft/sr));
+      let m=-Infinity;for(let k=a;k<=b;k++)if(db[k]>m)m=db[k];return m})}
+  return{zerar,receber,valores,deFFT,CENTROS,espectro:b=>{bandas=b},bandas:()=>bandas};
+})();
 const MPW=(()=>{
   const db=new Promise((ok,no)=>{try{const r=indexedDB.open('stumix-faixas',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('sessoes',{keyPath:'id'});d.createObjectStore('audio')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
   db.catch(()=>{});
   const rq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   const st=async(s,m)=>(await db).transaction(s,m||'readonly').objectStore(s);
   let ses=null,pronto=null,toc=null,grv=null,posP=0,loop=0,capMod=null,latEntrada=null,persistiu=false;
-  const bufs=new Map(),picosC=new Map();
+  const bufs=new Map(),picosC=new Map(),dspPronto=new WeakSet();
   const C=()=>AC();
   const chave=id=>ses.id+'/'+id;
   const audivel=f=>{const solo=ses.faixas.some(x=>x.solo);return bufs.has(f.id)&&(solo?f.solo:!f.mudo)};
@@ -1400,7 +1561,9 @@ const MPW=(()=>{
     await salvarSes();
   }
   const novaSes=async nome=>abrirSes({id:'s'+Date.now().toString(36),nome,prox:1,criada:Date.now(),faixas:[]});
+  async function prepararDsp(c){try{await dspModulo(c);dspPronto.add(c)}catch(e){console.warn('dsp',e)}}
   function carregar(){return pronto||(pronto=(async()=>{
+    await prepararDsp(C());
     let id=null;try{id=localStorage.getItem('estudio:mpSessao')}catch(e){}
     const s=id?await rq((await st('sessoes')).get(id)).catch(()=>null):null;
     if(s)await abrirSes(s);else{const todas=await rq((await st('sessoes')).getAll()).catch(()=>[]);if(todas.length)await abrirSes(todas.sort((a,b)=>b.criada-a.criada)[0]);else await novaSes('Sessão 1')}
@@ -1418,23 +1581,40 @@ const MPW=(()=>{
   function montar(c,dest,p,t0,semArmadas){
     const nos=new Map();
     for(const f of ses.faixas){if(!audivel(f)||(semArmadas&&f.armada))continue;const b=bufs.get(f.id),off=p-f.inicio;if(off>=b.duration)continue;
-      const s=c.createBufferSource();s.buffer=b;const g=c.createGain();g.gain.value=f.volume;let ult=g;
-      if(c.createStereoPanner){const pn=c.createStereoPanner();pn.pan.value=f.pan;g.connect(pn);ult=pn;nos.set(f.id,{s,g,pn})}else nos.set(f.id,{s,g});
-      s.connect(g);ult.connect(dest);
+      const s=c.createBufferSource();s.buffer=b;const g=c.createGain();g.gain.value=f.volume;let ult=g,ca=null;
+      if(f.canal&&f.canal.ligado&&dspPronto.has(c)){   // canal da faixa (gate, EQ, compressor), antes do volume e do pan
+        ca=new AudioWorkletNode(c,'stumix-canal',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',processorOptions:{p:f.canal}});
+        s.connect(ca);ca.connect(g)}else s.connect(g);
+      let pn=null;if(c.createStereoPanner){pn=c.createStereoPanner();pn.pan.value=f.pan;g.connect(pn);ult=pn}
+      nos.set(f.id,{s,g,pn,ca});ult.connect(dest);
       if(off<0)s.start(t0-off,0);else s.start(t0,off)}
     return nos}
   function tick(){
     loop=0;const p=posAtual();let novos=null;
     if(grv&&grv.novos.length){novos=grv.novos;grv.novos=[]}
     if(toc&&!grv&&p>fimSes()+.3){pararToque();posP=fimSes()}
-    MP.nivel({mpPos:posAtual(),mpTocando:!!toc,picos:novos});
+    let medidor=null;
+    if(toc&&toc.med){const m=toc.med;let bandas=null;
+      if(m.an){m.an.getFloatFrequencyData(m.fd);const k=20*Math.log10(2/0.42);for(let i=0;i<m.fd.length;i++)m.fd[i]+=k;bandas=MED.deFFT(m.fd,C().sampleRate,m.an.fftSize)}
+      medidor={e:m.e.splice(0),pk:m.pk,bandas};m.pk=0}
+    MP.nivel({mpPos:posAtual(),mpTocando:!!toc,picos:novos,medidor});
     if(toc||grv)loop=requestAnimationFrame(tick)}
   const posAtual=()=>toc?Math.max(toc.p0,toc.p0+(C().currentTime-toc.t0)):posP;
-  function pararToque(){if(!toc)return;for(const n of toc.nos.values())try{n.s.stop()}catch(e){}try{toc.mestre.disconnect()}catch(e){}posP=posAtual();toc=null}
+  function pararToque(){if(!toc)return;for(const n of toc.nos.values())try{n.s.stop()}catch(e){}try{toc.mestre.disconnect()}catch(e){}
+    if(toc.med){try{toc.med.node?.port.postMessage('stop');toc.med.node?.disconnect();toc.med.z?.disconnect()}catch(e){}}
+    posP=posAtual();toc=null}
+  /* medidor da saída: loudness (worklet com filtro K) e espectro (AnalyserNode) */
+  function medidorWeb(c,mestre){
+    const m={e:[],pk:0,an:null,fd:null,node:null,z:null};
+    try{m.an=c.createAnalyser();m.an.fftSize=4096;m.an.smoothingTimeConstant=0;m.fd=new Float32Array(m.an.frequencyBinCount);mestre.connect(m.an)}catch(e){m.an=null}
+    if(dspPronto.has(c)){try{m.node=new AudioWorkletNode(c,'stumix-medidor',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers'});
+      m.z=c.createGain();m.z.gain.value=0;mestre.connect(m.node);m.node.connect(m.z);m.z.connect(c.destination);
+      m.node.port.onmessage=e=>{const d=e.data;if(d.e&&d.e.length)m.e.push(...d.e);if(d.pk>m.pk)m.pk=d.pk}}catch(e){m.node=null}}
+    return m}
   function tocar(p,t0,semArmadas){
     const c=C();c.resume();if(typeof stopPlay==='function')stopPlay();pararToque();
     const mestre=c.createGain();mestre.connect(c.destination);t0=t0??c.currentTime+.06;
-    toc={t0,p0:p,mestre,nos:montar(c,mestre,p,t0,semArmadas)};if(!loop)loop=requestAnimationFrame(tick)}
+    toc={t0,p0:p,mestre,nos:montar(c,mestre,p,t0,semArmadas)};toc.med=medidorWeb(c,mestre);if(!loop)loop=requestAnimationFrame(tick)}
   function monitorar(c,src){ // retorno no fone das faixas armadas com "ouvir a entrada"
     const fs=ses.faixas.filter(f=>f.armada&&f.monitorar);if(!fs.length)return[];
     const sp=c.createChannelSplitter(2),nos=[sp];src.connect(sp);
@@ -1496,7 +1676,9 @@ const MPW=(()=>{
     try{localStorage.setItem('estudio:mpLatMedida',ms)}catch(e){}return ms}
   async function exportar(){
     const fim=fimSes();if(!fim)return{ok:false,erro:'Não há áudio nas faixas para mixar'};
-    const sr=C().sampleRate,oc=new OfflineAudioContext(2,Math.ceil(fim*sr),sr);montar(oc,oc.destination,0,0,false);
+    const sr=C().sampleRate,oc=new OfflineAudioContext(2,Math.ceil(fim*sr),sr);
+    if(ses.faixas.some(f=>f.canal&&f.canal.ligado&&audivel(f)))await prepararDsp(oc);
+    montar(oc,oc.destination,0,0,false);
     return{ok:true,buffer:await oc.startRendering()}}
   function importar(){return new Promise(res=>{
     const i=document.createElement('input');i.type='file';i.accept='audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac';
@@ -1507,18 +1689,20 @@ const MPW=(()=>{
         ses.faixas.push(faixaNova(id,f.name.replace(/\.[^.]+$/,'').slice(0,40)||'Base',0,false));bufs.set(id,b);await salvarAudio(id);await salvarSes();res(true)}
       catch(e){res('o arquivo não é um áudio que o aparelho consiga abrir')}finally{busy(false)}});
     i.click()})}
-  const faixaNova=(id,nome,entrada,armada)=>({id,nome:nome||'Faixa '+id,armada:!!armada,mudo:false,solo:false,volume:1,pan:0,entrada:entrada|0,monitorar:false,inicio:0,plugins:[]});
+  const faixaNova=(id,nome,entrada,armada)=>({id,nome:nome||'Faixa '+id,armada:!!armada,mudo:false,solo:false,volume:1,pan:0,entrada:entrada|0,monitorar:false,inicio:0,plugins:[],canal:Canal.padrao()});
   const funcs={
     async mpEstado(){await carregar();const l=latMs(),todas=await rq((await st('sessoes')).getAll()).catch(()=>[ses]);
       return{nome:ses.nome,taxa:C().sampleRate,latenciaMs:l.ms,latMedida:l.medida,web:true,tocando:!!toc,
         sessoes:todas.sort((a,b)=>a.criada-b.criada).map(s=>({nome:s.nome,atual:s.id===ses.id})),
-        faixas:ses.faixas.map(f=>{const b=bufs.get(f.id);return{...f,dur:b?b.duration:0,canais:b?b.numberOfChannels:(f.entrada===2?2:1)}})}},
+        faixas:ses.faixas.map(f=>{const b=bufs.get(f.id);return{...f,canal:Canal.junta(f.canal),dur:b?b.duration:0,canais:b?b.numberOfChannels:(f.entrada===2?2:1)}})}},
     async mpPicos(id){await carregar();return picos(id)},
     async mpNova(entrada,armada){await carregar();const id=ses.prox++;ses.faixas.push(faixaNova(id,'',entrada,armada));await salvarSes();return id},
     async mpAjustar(id,p){await carregar();const f=ses.faixas.find(x=>x.id===id);if(!f||!p)return;
       if(p.nome!=null)p={...p,nome:decodeURIComponent(p.nome)};
       const moveu=p.moverMs!=null;if(moveu){f.inicio+=p.moverMs/1000}
-      const somMudou=('mudo'in p&&p.mudo!==f.mudo)||('solo'in p&&p.solo!==f.solo);
+      let somMudou=('mudo'in p&&p.mudo!==f.mudo)||('solo'in p&&p.solo!==f.solo);
+      if(p.canal){const novo=Canal.junta(p.canal),era=!!(f.canal&&f.canal.ligado);f.canal=novo;
+        const n=toc&&toc.nos.get(id);if(novo.ligado!==era||(novo.ligado&&n&&!n.ca))somMudou=true;else if(n&&n.ca)n.ca.port.postMessage(novo)}
       for(const k of['nome','armada','mudo','solo','volume','pan','entrada','monitorar'])if(k in p)f[k]=p[k];
       const n=toc&&toc.nos.get(id);if(n){if('volume'in p)n.g.gain.setTargetAtTime(f.volume,C().currentTime,.01);if('pan'in p&&n.pn)n.pn.pan.setTargetAtTime(f.pan,C().currentTime,.01)}
       if(toc&&!grv&&(somMudou||moveu))tocar(posAtual());
@@ -1554,7 +1738,9 @@ const MP=(()=>{
     for(const f of est.faixas){const k=f.id+':'+f.dur;if(f.dur>0&&!picos.has(k)){picos.set(k,await mpc('mpPicos',f.id).catch(()=>[]))}}
     desenhar();
   }
+  function lugarMed(){const m=$('#mpMed');if(estreito.matches){if(m.parentNode!==$('#p-mp'))$('#p-mp').prepend(m)}else if(m.parentNode!==$('#mpView'))$('#mpView').append(m)}
   function desenhar(){
+    lugarMed();
     $('#mpView').classList.toggle('vazia',!est.faixas.length&&!grav);
     $('#mpNome').textContent=est.nome||'Sessão';$('#mpTitulo').textContent=est.nome||'Sessão';$('#mpTitSub').textContent=est.faixas.length+(est.faixas.length===1?' faixa':' faixas')+(grav?' · gravando':'');
     if(app.dataset.tab==='mp')$('#selInfo').textContent=est.faixas.length?'Sessão · '+est.faixas.filter(f=>f.armada).length+' armada(s)':'Sessão vazia';
@@ -1569,11 +1755,11 @@ const MP=(()=>{
           <button class="mp-b mp-arm" data-tg="armada" aria-pressed="${f.armada}" title="Armar para gravar" aria-label="Armar ${esc(f.nome)} para gravar">●</button>
           <button class="mp-b" data-tg="mudo" aria-pressed="${f.mudo}" title="Mudo" aria-label="Mudo">M</button>
           <button class="mp-b" data-tg="solo" aria-pressed="${f.solo}" title="Solo" aria-label="Solo">S</button></div>
-        <div class="mp-l2"><input type="range" min="0" max="200" value="${Math.round(f.volume*100)}" data-campo="volume" aria-label="Volume de ${esc(f.nome)}"><small>${f.armada?['Ent. 1','Ent. 2','Ent. 1+2'][f.entrada]:(f.plugins.length?'FX '+f.plugins.length:(f.canais>1?'estéreo':'mono'))}</small></div>
+        <div class="mp-l2"><input type="range" min="0" max="200" value="${Math.round(f.volume*100)}" data-campo="volume" aria-label="Volume de ${esc(f.nome)}"><small>${f.armada?['Ent. 1','Ent. 2','Ent. 1+2'][f.entrada]:([f.canal&&f.canal.ligado?'Canal':'',f.plugins.length?'FX '+f.plugins.length:''].filter(Boolean).join(' · ')||(f.canais>1?'estéreo':'mono'))}</small></div>
       </div><canvas class="mp-clip" width="${W}" height="${ALT}" style="width:${W}px;height:${ALT}px"></canvas></div>`).join('');
     const rg=$('#mpRegua');rg.width=W;rg.height=30;rg.style.width=W+'px';rg.style.height='30px';regua(rg);
     document.querySelectorAll('#mpPistas .mp-linha').forEach(l=>onda(l,faixa(+l.dataset.id)));
-    cabeca();inspetor();
+    cabeca();inspetor();desenharMed();
   }
   function regua(c){
     const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#A3A6AE';g.strokeStyle='#30342C';g.font='11px Manrope,sans-serif';
@@ -1604,8 +1790,46 @@ const MP=(()=>{
     $('#mpVol').value=Math.round(f.volume*100);$('#mpPan').value=Math.round(f.pan*100);
     $('#mpPanTxt').textContent=f.pan===0?'Centro':(Math.abs(Math.round(f.pan*100))+'% '+(f.pan<0?'esquerda':'direita'));
     $('#mpInicioTxt').textContent=f.dur>0?'Começa em '+fmt(f.inicio)+(f.inicio<0?' (antes do zero)':''):'Ainda sem áudio';
+    canalNaTela(Canal.junta(f.canal));
     $('#mpPlugs').innerHTML=f.plugins.length?f.plugins.map((p,i)=>`<div class="row-i mp-plug"><span>${esc(p.nome)}</span><input type="checkbox" class="sw" data-pl="ligar" data-i="${i}"${p.ligado?' checked':''} aria-label="Ligar ${esc(p.nome)}"><button data-pl="abrir" data-i="${i}">Abrir</button><button data-pl="tirar" data-i="${i}" aria-label="Remover ${esc(p.nome)}">✕</button></div>`).join(''):'<div class="row-i"><span>Nenhum plugin<small>Escolha abaixo: o som da faixa passa pelos plugins na ordem da lista</small></span></div>';
   }
+  /* ---- canal da faixa ---- */
+  const UN={'gate.thr':'dB','gate.red':'dB','eq.low':'dB','eq.mid':'dB','eq.pres':'dB','eq.high':'dB','comp.thr':'dB','comp.ratio':':1','comp.mk':'dB','comp.atk':'ms','comp.rel':'ms','comp.mix':'%','comp.sc':'Hz'};
+  const fmtC=(k,v)=>k==='comp.sc'?(+v?v+' Hz':'desligado'):(k.startsWith('eq.')&&+v>0?'+':'')+String(v).replace('.',',')+(UN[k]==='dB'||UN[k]==='Hz'?' ':'')+UN[k];
+  const pega=(o,k)=>k.split('.').reduce((a,x)=>a[x],o);
+  function canalNaTela(c){
+    const box=$('#mpCanal');box.classList.toggle('on',!!c.ligado);
+    box.querySelectorAll('[data-c]').forEach(i=>{const k=i.dataset.c,v=pega(c,k);
+      if(i.type==='checkbox')i.checked=k==='eq.hpf'?v>0:!!v;else{i.value=v;i.nextElementSibling.textContent=fmtC(k,v)}});
+    secoes(c)}
+  function secoes(c){const box=$('#mpCanal');
+    box.querySelectorAll('.sl').forEach(l=>{const k=l.querySelector('input').dataset.c,g=k.split('.')[0];l.classList.toggle('off',g==='gate'?!c.gate.on:g==='comp'?!c.comp.on:false)})}
+  function canalDaTela(){const c=Canal.padrao();
+    $('#mpCanal').querySelectorAll('[data-c]').forEach(i=>{const k=i.dataset.c.split('.');let v=i.type==='checkbox'?(i.dataset.c==='eq.hpf'?(i.checked?80:0):i.checked):+i.value;
+      if(k.length===1)c[k[0]]=v;else c[k[0]][k[1]]=v});return c}
+  let canalT=0;
+  function mandarCanal(final){const f=faixa(selId);if(!f)return;const c=canalDaTela();f.canal=c;$('#mpCanal').classList.toggle('on',c.ligado);secoes(c);
+    clearTimeout(canalT);const vai=()=>mpc('mpAjustar',selId,{canal:c}).then(()=>{if(final)atualizar()});if(final)vai();else canalT=setTimeout(vai,60)}
+  /* ---- medidor da saída ---- */
+  let medT=0,bandasV=null,medAntes=false;
+  const lufsTxt=v=>isFinite(v)?v.toFixed(1).replace('.',',').replace('-','−'):'—';
+  function medidor(d){
+    if(d.medidor){MED.receber(d.medidor.e,d.medidor.pk);if(d.medidor.bandas)MED.espectro(d.medidor.bandas)}
+    const agora=performance.now();if(agora-medT<90)return;medT=agora;desenharMed()}
+  function desenharMed(){
+    if(app.dataset.tab!=='mp')return;
+    const v=MED.valores();
+    $('#medM').textContent=lufsTxt(v.M);$('#medS').textContent=lufsTxt(v.S);$('#medI').textContent=lufsTxt(v.I);
+    const p=$('#medP');p.textContent=lufsTxt(v.pico);p.classList.toggle('estoura',v.pico>-0.1);$('#medS').classList.toggle('alto',v.S>-9);
+    $('#medBarra').style.width=(isFinite(v.S)?Math.max(0,Math.min(100,(v.S+60)/60*100)):0)+'%';
+    const cv=$('#medEsp'),g=cv.getContext('2d'),dpr=devicePixelRatio||1,W=cv.width=Math.round((cv.clientWidth||320)*dpr),H=cv.height=Math.round((cv.clientHeight||110)*dpr);g.clearRect(0,0,W,H);
+    const b=MED.bandas();
+    if(b){if(!bandasV)bandasV=b.slice();for(let i=0;i<b.length;i++){const x=isFinite(b[i])?b[i]:-120;bandasV[i]=x>bandasV[i]?x:Math.max(x,bandasV[i]-2.5)}}
+    const n=31,lw=W/n,piso=-80,teto=0;g.fillStyle='rgba(242,242,238,.08)';
+    for(const db of[-60,-40,-20]){const y=H*(1-(db-piso)/(teto-piso));g.fillRect(0,Math.round(y),W,1)}
+    if(bandasV){g.fillStyle='#C8F169';for(let i=0;i<n;i++){const v2=Math.max(piso,Math.min(teto,bandasV[i])),h=H*(v2-piso)/(teto-piso);g.fillRect(i*lw+1,H-h,lw-2,h)}}
+    g.fillStyle='#A3A6AE';g.font=(10*dpr)+'px Manrope,sans-serif';
+    [[0,'20'],[10,'200'],[20,'2k'],[30,'20k']].forEach(([i,t])=>{g.textAlign=i===30?'right':'left';g.fillText(t,i===30?W-3:i*lw+2,H-4)});g.textAlign='left'}
   async function listarPlugins(){
     const r=await mpc('mpPlugins').catch(()=>null);if(!r)return;plugs=r.plugins.filter(p=>!p.instrumento).sort((a,b)=>a.nome.localeCompare(b.nome));
     $('#mpPlugSel').innerHTML='<option value="">Escolha…</option>'+plugs.map(p=>`<option value="${p.indice}">${esc(p.nome)}${p.fabricante?' · '+esc(p.fabricante):''}</option>`).join('');
@@ -1630,6 +1854,8 @@ const MP=(()=>{
   async function tocarPausar(){if(grav)return parar();if(tocando)await mpc('mpParar');else await mpc('mpTocar',pos)}
   function nivel(d){
     if(d.mpPos==null)return;tocando=d.mpTocando;
+    if(tocando&&!medAntes){MED.zerar();bandasV=null}medAntes=tocando;
+    if(tocando||d.medidor)medidor(d);
     if(tocando||grav){pos=d.mpPos;cabeca();
       if(app.dataset.tab==='mp'){$('#clock').firstChild.textContent=fmt(pos);
         const rolo=$('#mpRolo'),x=H+pos*pxs;if(x>rolo.scrollLeft+rolo.clientWidth-40)rolo.scrollLeft=x-H-40}}
@@ -1680,6 +1906,10 @@ const MP=(()=>{
       const ls=[...document.querySelectorAll('#mpPistas .mp-linha')],i=ls.indexOf(l);
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=ls[Math.max(0,Math.min(ls.length-1,i+(e.key==='ArrowDown'?1:-1)))];selId=+n.dataset.id;ls.forEach(x=>x.classList.toggle('sel',x===n));n.focus();inspetor()}
       else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!tocando&&!grav){e.preventDefault();pos=Math.max(0,pos+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?5:1));mpc('mpPosicionar',pos);cabeca();$('#clock').firstChild.textContent=fmt(pos)}});
+    const cx=$('#mpCanal');
+    cx.addEventListener('input',e=>{const i=e.target;if(!i.dataset.c)return;if(i.type==='range')i.nextElementSibling.textContent=fmtC(i.dataset.c,i.value);mandarCanal(false)});
+    cx.addEventListener('change',e=>{if(e.target.dataset.c)mandarCanal(true)});
+    $('#mpCanalZerar').addEventListener('click',()=>{const c=Canal.padrao();c.ligado=true;canalNaTela(c);mandarCanal(true)});
     $('#mpEditar').addEventListener('click',editarFaixa);$('#devOk').addEventListener('click',devolver);
     $('#devDescartar').addEventListener('click',()=>{if(!editando)return;const n=editando.nome;editando=null;barraEdicao();toast('A faixa “'+n+'” continua como estava na sessão',3500)});
     $('#mpMixar').addEventListener('click',async()=>{
@@ -1874,7 +2104,7 @@ window.addEventListener('pagehide',()=>{saveNow()});
 
 /* ---------- versão, guia de uso e Sobre o app ---------- */
 // Toda versão nova: suba APP_VERSION e a VERSAO do sw.js, revise os passos do guia e o histórico no README.
-const APP_VERSION='1.15.1',GUIA_REVISADO_NA_VERSAO='1.6.0';
+const APP_VERSION='1.16.0',GUIA_REVISADO_NA_VERSAO='1.6.0';
 const PASSOS_GUIA=[
  {icone:'✦',titulo:'Bem-vindo ao Stumix',
   texto:'Aqui você grava, edita e finaliza áudio: locução, podcast, voz ou instrumento. O app orienta cada etapa e diz com franqueza quando algo precisa de ajuste.',
@@ -1928,7 +2158,7 @@ document.querySelectorAll('.appver').forEach(e=>e.textContent=APP_VERSION);
 // primeiro acesso: o guia abre sozinho uma vez
 (()=>{let v=null;try{v=localStorage.getItem('estudio:guiaVisto')}catch(e){}if(!v)window.SPLASH.then(()=>setTimeout(abrirGuia,200))})();
 if(NATIVO)natInicia().catch(e=>{console.warn(e);natLibera&&natLibera();toast('Não consegui falar com o motor de áudio.')});
-window.__studio={pickChannels,setDevs:d=>{devs=d;gear()},get buf(){return buf},set sel(v){sel=v},master,process,lufs,exportF,wav,place:b=>place(b,'teste'),presets,fx,MP,MPW,get tab(){return app.dataset.tab}};
+window.__studio={pickChannels,setDevs:d=>{devs=d;gear()},get buf(){return buf},set sel(v){sel=v},master,process,lufs,exportF,wav,place:b=>place(b,'teste'),presets,fx,MP,MPW,MED,get tab(){return app.dataset.tab}};
 refresh();measure();requestAnimationFrame(frame);
 }
 </script>

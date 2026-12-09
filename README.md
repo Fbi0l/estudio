@@ -6,6 +6,15 @@ No ar em https://fbi0l.github.io/estudio/ (GitHub Pages). Como publicar e instal
 
 **Toda versão nova:** suba `APP_VERSION` e `GUIA_REVISADO_NA_VERSAO` no `index.html`, a `VERSAO` do `sw.js` (para os apps instalados receberem a atualização), revise os passos do guia e registre aqui.
 
+## Versão 1.16.0 — Canal ao vivo, medidor e compressor completo (Stumix Desktop 0.9.0)
+
+Ideias trazidas da comparação com o Mixa Studio (channel strip, compressor de console e medidores no master).
+
+- **Canal da faixa** (aba Faixas → painel da faixa): gate, equalizador (corte de graves, graves, médios, presença, brilho) e compressor **ao vivo**, enquanto a sessão toca. O canal fica depois dos plugins, antes do volume e do pan, é salvo com a sessão e entra na mixagem. Funciona no PC, no navegador e no celular, com exatamente as mesmas contas (`desktop/Source/Canal.h` e as classes `Canal`/`KMedidor` do `index.html`: a mesma faixa dá o mesmo som nos dois motores, conferido amostra por amostra).
+- **Compressor completo**, no canal e na aba Efeitos: além de limiar, razão e ganho final, agora em "Mais ajustes" há **ataque**, **retorno**, **mistura** (compressão paralela) e **filtro do detector** (sidechain: o compressor ignora os graves e não "bombeia" no bumbo ou no baixo).
+- **Medidor** na aba Faixas, enquanto toca: loudness **agora** (400 ms), **curto** (3 s) e **integrado** em LUFS (ITU BS.1770, o mesmo padrão das plataformas), pico e **espectro** em 31 faixas de 1/3 de oitava. No computador fica embaixo das faixas; no celular, no topo do painel.
+- Testes: motor do PC (canal ao vivo, mistura, mixagem com canal, sessão salva com o canal, medidor a −6,02 LUFS e espectro em 1 kHz), ponta a ponta no PC (canal pela tela, medidor chegando do motor, mixagem com o canal) e no navegador.
+
 ## Versão 1.15.1 — Preparação para a Microsoft Store (Stumix Desktop 0.8.1)
 
 - O Controle Inteligente de Aplicativos do Windows 11 bloqueia versões novas do Stumix por não terem assinatura digital. A solução é publicar na Microsoft Store, que assina o app.
